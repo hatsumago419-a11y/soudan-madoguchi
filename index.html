@@ -125,11 +125,125 @@ h1{
 
 /* フッター */
 .footer{
+
+/* PMSボックス */
+.pmsBox{
+  margin: 2px 0 16px;
+  padding: 12px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.03);
+}
+
+.pmsTitle{
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.pmsRow{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  margin-bottom: 8px;
+}
+
+.pmsLabel{
+  font-size: 14px;
+  color: var(--text);
+  min-width: 120px;
+}
+
+.pmsInput{
+  flex:1;
+  background: var(--btn);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 10px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.pmsHint{
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
   margin-top:14px;
   font-size:12px;
   color:var(--muted);
   text-align:center;
 }
+
+/* PMSボックス（改：症状主役） */
+.pmsBox{
+  margin: 10px 0 16px;
+  padding: 12px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,0.03);
+}
+
+.pmsTitle{
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.pmsRow{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  margin-bottom: 10px;
+}
+
+.pmsLabel{
+  font-size: 14px;
+  color: var(--text);
+  min-width: 170px;
+}
+
+.pmsInput{
+  flex:1;
+  background: var(--btn);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 10px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.pmsGrid{
+  display:grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.pmsItem{
+  font-size: 14px;
+  color: var(--text);
+  display:flex;
+  gap:10px;
+  align-items:center;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 10px;
+}
+
+.pmsItem input{
+  transform: scale(1.15);
+}
+
+.pmsHint{
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+
 </style>
 </head>
 
@@ -140,6 +254,38 @@ h1{
 
   <div class="card">
     <div class="lead">今の気持ちを選んでね</div>
+
+        <!-- PMSチェック（症状主役 / 可能性） -->
+    <div class="pmsBox">
+      <div class="pmsTitle">PMSチェック（確定じゃなく可能性）</div>
+
+      <div class="pmsRow">
+        <label class="pmsLabel" for="lastPeriod">前回の生理開始日（任意）</label>
+        <input class="pmsInput" id="lastPeriod" type="date">
+      </div>
+
+      <div class="pmsGrid" id="pmsChecks">
+        <label class="pmsItem"><input type="checkbox" data-score="2"> イライラ・怒りっぽい</label>
+        <label class="pmsItem"><input type="checkbox" data-score="2"> 音や人の声が刺さる</label>
+        <label class="pmsItem"><input type="checkbox" data-score="2"> 不安・焦りが強い</label>
+        <label class="pmsItem"><input type="checkbox" data-score="1"> 夜が落ち着かない/眠れない</label>
+        <label class="pmsItem"><input type="checkbox" data-score="1"> 甘い/しょっぱい物が欲しい</label>
+        <label class="pmsItem"><input type="checkbox" data-score="1"> だるい/体が重い・張る</label>
+      </div>
+
+      <div class="pmsHint" id="pmsHint">
+        チェックが増えるほど「PMSの可能性」が上がるよ。生理日は任意。
+      </div>
+
+      <div class="pmsHint" id="pmsResult"></div>
+
+      <div class="actions">
+        <button class="mini" onclick="pmsReset()">PMSチェックをリセット</button>
+      </div>
+    </div>
+
+
+       
 
     <button class="choice" onclick="pick(0)">もう○時だ…</button>
     <button class="choice" onclick="pick(1)">今、眠気はどうだろう？</button>
@@ -185,10 +331,163 @@ const data = [
    "何かしなきゃって思うほど、逆に動けなくなることあるよね。"]
 ];
 
+// ----------------------
+// PMS（症状主役 / 可能性）
+// ----------------------
+const STORAGE_LAST = "lastPeriodDate_v2";
+const STORAGE_CHECKS = "pmsChecks_v2";
+
+function daysSince(dateStr){
+  if(!dateStr) return null;
+  const start = new Date(dateStr + "T00:00:00");
+  const today = new Date();
+  const diffDays = Math.floor((today - start) / (1000*60*60*24));
+  if(isNaN(diffDays) || diffDays < 0) return null;
+  return diffDays;
+}
+
+// 日数は「否定」に使わない。あくまで“補助の追い風”。
+// 0-10: 追い風なし / 11-24: 少し追い風 / 25-60: 追い風強め / 60超: 追い風は中くらい（長期でもPMSっぽさはあり得る）
+function dateBoostScore(day){
+  if(day === null) return 0;
+  if(day <= 10) return 0;
+  if(day <= 24) return 1;
+  if(day <= 60) return 2;
+  return 1;
+}
+
+function symptomScore(){
+  const box = document.getElementById("pmsChecks");
+  if(!box) return 0;
+  let score = 0;
+  box.querySelectorAll("input[type='checkbox']").forEach(cb => {
+    if(cb.checked){
+      const s = Number(cb.dataset.score || "1");
+      score += s;
+    }
+  });
+  return score;
+}
+
+// 可能性レベル（症状主役）
+// 症状スコアが主で、日数は補助でちょい足し
+function pmsLevel(){
+  const last = document.getElementById("lastPeriod")?.value || "";
+  const day = daysSince(last);
+  const boost = dateBoostScore(day);
+  const s = symptomScore();
+  const total = s + boost;
+
+  // 目安（まりもちゃんの「遅れて気づく」を防ぐため、やや敏感に）
+  // total 0-2: 低め / 3-5: あり / 6+: 高め
+  if(total >= 6) return {level:"high", day, s, boost, total};
+  if(total >= 3) return {level:"mid", day, s, boost, total};
+  return {level:"low", day, s, boost, total};
+}
+
+function levelText(info){
+  if(info.level === "high"){
+    return "PMSの可能性：高め。今日は守りモードでOK。刺激（音・人）を減らして、決断は先送りで大丈夫。";
+  }
+  if(info.level === "mid"){
+    return "PMSの可能性：あり。無理に頑張らず、予定は軽め・休憩多めが安心。";
+  }
+  return "PMSの可能性：低め（でもつらさは本物）。夜間監督や疲労など、別の波の可能性もあるよ。";
+}
+
+function prefixForPick(info){
+  if(info.level === "high"){
+    return "今日はPMSの可能性が高め。音・不安・イライラが強めに出やすい日だよ。";
+  }
+  if(info.level === "mid"){
+    return "今日はPMSの可能性あり。ちょっと守りモードでいこう。";
+  }
+  return "";
+}
+
+function updatePmsUI(){
+  const hint = document.getElementById("pmsHint");
+  const result = document.getElementById("pmsResult");
+  if(!hint || !result) return;
+
+  const info = pmsLevel();
+  const dayText = (info.day === null) ? "生理日未入力（任意）" : `前回から${info.day}日目`;
+  hint.textContent = `${dayText} / 症状スコア${info.s} + 日数補助${info.boost} = 合計${info.total}`;
+  result.textContent = levelText(info);
+}
+
+function savePmsState(){
+  const input = document.getElementById("lastPeriod");
+  if(input) localStorage.setItem(STORAGE_LAST, input.value);
+
+  const box = document.getElementById("pmsChecks");
+  if(box){
+    const arr = [];
+    box.querySelectorAll("input[type='checkbox']").forEach((cb, idx) => {
+      arr.push(cb.checked ? 1 : 0);
+    });
+    localStorage.setItem(STORAGE_CHECKS, JSON.stringify(arr));
+  }
+}
+
+function loadPmsState(){
+  const input = document.getElementById("lastPeriod");
+  if(input){
+    const saved = localStorage.getItem(STORAGE_LAST);
+    if(saved) input.value = saved;
+  }
+
+  const box = document.getElementById("pmsChecks");
+  if(box){
+    const saved = localStorage.getItem(STORAGE_CHECKS);
+    if(saved){
+      try{
+        const arr = JSON.parse(saved);
+        const cbs = box.querySelectorAll("input[type='checkbox']");
+        cbs.forEach((cb, idx) => cb.checked = !!arr[idx]);
+      }catch(e){}
+    }
+  }
+}
+
+function bindPmsEvents(){
+  const input = document.getElementById("lastPeriod");
+  const box = document.getElementById("pmsChecks");
+
+  if(input){
+    input.addEventListener("change", () => {
+      savePmsState();
+      updatePmsUI();
+    });
+  }
+  if(box){
+    box.addEventListener("change", () => {
+      savePmsState();
+      updatePmsUI();
+    });
+  }
+}
+
+function pmsReset(){
+  const box = document.getElementById("pmsChecks");
+  if(box){
+    box.querySelectorAll("input[type='checkbox']").forEach(cb => cb.checked = false);
+  }
+  savePmsState();
+  updatePmsUI();
+}
+
+// ----------------------
+// 既存の相談窓口
+// ----------------------
 function pick(i){
   const msg = data[i][Math.floor(Math.random()*data[i].length)];
+
+  const info = pmsLevel();
+  const prefix = prefixForPick(info);
+
   document.getElementById("label").textContent = "選んだ気持ち";
-  document.getElementById("text").textContent = msg;
+  document.getElementById("text").textContent = prefix ? (prefix + "\n" + msg) : msg;
 }
 
 function randomPick(){
@@ -199,6 +498,13 @@ function reset(){
   document.getElementById("label").textContent = "ここに返事が出るよ";
   document.getElementById("text").textContent = "どれを押しても大丈夫。";
 }
+
+window.addEventListener("DOMContentLoaded", () => {
+  loadPmsState();
+  bindPmsEvents();
+  updatePmsUI();
+});
 </script>
+
 </body>
 </html>
